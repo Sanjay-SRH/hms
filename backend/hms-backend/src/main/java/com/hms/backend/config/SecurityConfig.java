@@ -3,6 +3,8 @@ package com.hms.backend.config;
 import com.hms.backend.auth.JwtAuthenticationFilter;
 import com.hms.backend.auth.JwtService;
 import com.hms.backend.user.AppUserRepository;
+import com.hms.backend.audit.AuditFilter;
+import com.hms.backend.audit.AuditService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -22,7 +24,9 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http,
                                     JwtService jwtService,
-                                    AppUserRepository users) throws Exception {
+                                    AppUserRepository users,
+                                    AuditService auditService) throws Exception {
+        JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtService, users);
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -31,8 +35,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/api/v1/auth/login", "/error").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtService, users),
-                        UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(new AuditFilter(auditService), JwtAuthenticationFilter.class);
         return http.build();
     }
 
