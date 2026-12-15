@@ -18,6 +18,4 @@ consultation, billing, pharmacy and inpatient management.
 3. Frontend: `cd frontend`, `npm install`, `npm run dev`
    Open http://localhost:5173
 
-## Status
-Stage 0 (project setup) completed.
-Stage 1 (authentication, roles, audit log) in progress: login and JWT done. 
+## StatusStage 0 (project setup) completed. Stage 1 (authentication, roles, audit log) in progress: login, JWT, role-based access and MongoDB audit log done; user management and React login next. 
