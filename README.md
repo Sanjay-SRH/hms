@@ -20,4 +20,6 @@ consultation, billing, pharmacy and inpatient management.
 
 ## ## Status
 
-Stage 0 (project setup) completed. Stage 1 (authentication, roles, audit log, user management) is nearly done: login, JWT, role-based access control, the MongoDB audit log and admin user management are done; the React login page is next.
+## Status
+
+Stage 0 (project setup) and Stage 1 (authentication, roles, audit log, user management) are completed: login with JWT, role-based access control, a MongoDB audit log, admin user management and a React frontend with login, role-based menu, Users and Audit pages. Next: Stage 2, patient registration.
