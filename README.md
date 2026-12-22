@@ -22,4 +22,8 @@ consultation, billing, pharmacy and inpatient management.
 
 ## Status
 
-Stage 0 (project setup) and Stage 1 (authentication, roles, audit log, user management) are completed: login with JWT, role-based access control, a MongoDB audit log, admin user management and a React frontend with login, role-based menu, Users and Audit pages. Next: Stage 2, patient registration.
+## Status
+
+Stage 0 (project setup) and Stage 1 (authentication, roles, audit log, user management, React login, role-based menu, Users and Audit pages) are completed.
+
+Stage 2 (patient registration) is in progress. Done so far: patient table, MRN generator with check digit, patient create, search (by MRN, phone, name or date of birth, with spelling-tolerant name matching) and open-record APIs, with every read audited. Next: duplicate detection, the React registration screens and OP/IP encounters.
