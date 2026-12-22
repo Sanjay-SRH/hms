@@ -23,5 +23,9 @@ public record CreatePatientRequest(
         @Size(max = 255) String addressLine,
         @Size(max = 100) String city,
         @Size(max = 100) String state,
-        @Pattern(regexp = "^[0-9]{6}$") String pinCode) {
+        @Pattern(regexp = "^[0-9]{6}$") String pinCode,
+        // Registrar confirms a 50-70 match is a different person
+        Boolean confirmedNotDuplicate,
+        // Needed to register despite a strong (80+) match; goes to MRD review
+        @Size(max = 500) String duplicateOverrideReason) {
 }

@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,8 +37,9 @@ public class PatientController {
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('PATIENT_CREATE')")
     public PatientResponse create(@Valid @RequestBody CreatePatientRequest request,
+                                  @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                   Authentication authentication) {
-        return patientService.create(request, authentication.getName());
+        return patientService.create(request, authentication.getName(), idempotencyKey);
     }
 
     // Every GET here is written to the audit log by AuditFilter (spec rule A-2)

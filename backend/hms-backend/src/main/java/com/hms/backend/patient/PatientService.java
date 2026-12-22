@@ -13,8 +13,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -38,7 +40,22 @@ public class PatientService {
     }
 
     @Transactional
-    public PatientResponse create(CreatePatientRequest request, String registeredByUsername) {
+    public PatientResponse create(CreatePatientRequest request, String registeredByUsername,
+                                  String idempotencyKey) {
+        String key = blankToNull(idempotencyKey);
+        if (key != null) {
+            if (key.length() > 100) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Idempotency-Key is too long (maximum 100 characters)");
+            }
+            // A retry of a request that already succeeded returns the same patient
+            // (checked first, otherwise the retry would be flagged as a duplicate of itself)
+            Optional<PatientResponse> earlier = findByIdempotencyKey(key, registeredByUsername);
+            if (earlier.isPresent()) {
+                return earlier.get();
+            }
+        }
+
         String phone = normalizePhone(request.phone());
 
         LocalDate dob = request.dateOfBirth();
@@ -56,13 +73,36 @@ public class PatientService {
         String given = request.givenName().trim();
         String family = blankToNull(request.familyName());
         String fullName = family == null ? given : given + " " + family;
+        String phonetic = NamePhonetics.key(fullName);
+
+        // Duplicate check happens before the MRN is issued, so a stopped
+        // registration does not use up a number
+        DuplicateScorer.Person incoming = new DuplicateScorer.Person(
+                fullName, phonetic, dob, phone, request.gender(), blankToNull(request.pinCode()));
+        List<DuplicateMatch> matches = findDuplicates(incoming);
+        int top = matches.isEmpty() ? 0 : matches.get(0).score();
+        String overrideReason = blankToNull(request.duplicateOverrideReason());
+
+        if (top >= DuplicateScorer.BLOCK_AT) {
+            if (overrideReason == null || overrideReason.length() < 10) {
+                throw new DuplicatePatientException(true,
+                        "This looks like a patient who is already registered. Open the existing record, "
+                                + "or give a reason (at least 10 characters) to register anyway.", matches);
+            }
+        } else if (top >= DuplicateScorer.WARN_AT) {
+            if (!Boolean.TRUE.equals(request.confirmedNotDuplicate())) {
+                throw new DuplicatePatientException(false,
+                        "A similar patient already exists. Check the matches and confirm this is a "
+                                + "different person to continue.", matches);
+            }
+        }
 
         Patient patient = new Patient();
         patient.setMrn(mrnService.next());
         patient.setGivenName(given);
         patient.setFamilyName(family);
         patient.setFullNameRaw(fullName);
-        patient.setNamePhonetic(NamePhonetics.key(fullName));
+        patient.setNamePhonetic(phonetic);
         patient.setDateOfBirth(dob);
         patient.setDobEstimated(dobEstimated);
         patient.setGender(request.gender());
@@ -77,7 +117,84 @@ public class PatientService {
         users.findByUsernameIgnoreCase(registeredByUsername)
                 .ifPresent(u -> patient.setRegisteredBy(u.getId()));
 
-        return PatientResponse.from(patients.save(patient));
+        Patient saved = patients.save(patient);
+
+        if (top >= DuplicateScorer.BLOCK_AT) {
+            // Registered over a strong match: queue it for the MRD team to review
+            DuplicateMatch best = matches.get(0);
+            entityManager.createNativeQuery(
+                            "INSERT INTO patient_duplicate_review "
+                                    + "(patient_id, matched_patient_id, score, reasons, override_reason, created_by) "
+                                    + "VALUES (:pid, :mid, :score, :reasons, :why, CAST(:by AS uuid))")
+                    .setParameter("pid", saved.getId())
+                    .setParameter("mid", best.patient().id())
+                    .setParameter("score", best.score())
+                    .setParameter("reasons", String.join(", ", best.reasons()))
+                    .setParameter("why", overrideReason)
+                    .setParameter("by", saved.getRegisteredBy())
+                    .executeUpdate();
+        }
+        if (key != null) {
+            entityManager.createNativeQuery(
+                            "INSERT INTO idempotency_key (idem_key, username, patient_id) "
+                                    + "VALUES (:k, :u, :pid)")
+                    .setParameter("k", key)
+                    .setParameter("u", registeredByUsername)
+                    .setParameter("pid", saved.getId())
+                    .executeUpdate();
+        }
+        return PatientResponse.from(saved);
+    }
+
+    private Optional<PatientResponse> findByIdempotencyKey(String key, String username) {
+        List<?> rows = entityManager.createNativeQuery(
+                        "SELECT patient_id FROM idempotency_key WHERE idem_key = :k AND username = :u")
+                .setParameter("k", key)
+                .setParameter("u", username)
+                .getResultList();
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        return patients.findById(UUID.fromString(rows.get(0).toString()))
+                .map(PatientResponse::from);
+    }
+
+    /** Existing patients that share a phone, birth date or name sound with the incoming one. */
+    private List<DuplicateMatch> findDuplicates(DuplicateScorer.Person incoming) {
+        CriteriaBuilder cb = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Patient> query = cb.createQuery(Patient.class);
+        Root<Patient> p = query.from(Patient.class);
+
+        List<Predicate> any = new ArrayList<>();
+        if (incoming.phone() != null) {
+            any.add(cb.equal(p.get("primaryPhone"), incoming.phone()));
+        }
+        if (incoming.dateOfBirth() != null) {
+            any.add(cb.equal(p.get("dateOfBirth"), incoming.dateOfBirth()));
+        }
+        if (incoming.namePhonetic() != null) {
+            any.add(cb.equal(p.get("namePhonetic"), incoming.namePhonetic()));
+        }
+        if (any.isEmpty()) {
+            return List.of();
+        }
+
+        query.select(p).where(
+                cb.isTrue(p.<Boolean>get("active")),
+                cb.isNull(p.get("mergedIntoPatientId")),
+                cb.or(any.toArray(new Predicate[0])));
+
+        List<DuplicateMatch> matches = new ArrayList<>();
+        for (Patient existing : entityManager.createQuery(query).setMaxResults(200).getResultList()) {
+            DuplicateScorer.Result r = DuplicateScorer.score(incoming, new DuplicateScorer.Person(
+                    existing.getFullNameRaw(), existing.getNamePhonetic(), existing.getDateOfBirth(),
+                    existing.getPrimaryPhone(), existing.getGender(), existing.getPinCode()));
+            if (r.score() >= DuplicateScorer.WARN_AT) {
+                matches.add(new DuplicateMatch(r.score(), r.reasons(), PatientSummary.from(existing)));
+            }
+        }
+        matches.sort(Comparator.comparingInt(DuplicateMatch::score).reversed());
+        return matches.size() > 5 ? new ArrayList<>(matches.subList(0, 5)) : matches;
     }
 
     @Transactional(readOnly = true)
