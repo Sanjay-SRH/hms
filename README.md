@@ -24,6 +24,8 @@ consultation, billing, pharmacy and inpatient management.
 
 ## Status
 
+## Status
+
 Stage 0 (project setup) and Stage 1 (authentication, roles, audit log, user management, React login, role-based menu, Users and Audit pages) are completed.
 
-Stage 2 (patient registration) is in progress. Done so far: patient table, MRN generator with check digit, patient create, search (by MRN, phone, name or date of birth, with spelling-tolerant name matching) and open-record APIs, with every read audited. Next: duplicate detection, the React registration screens and OP/IP encounters.
+Stage 2 (patient registration) is mostly done: patient table, MRN with check digit, create / search / open APIs with every read audited, duplicate detection with scoring, override reasons queued for MRD review, idempotent registration, and React screens for search-before-register, registration and the patient record. Next: OP/IP encounters, then appointments.

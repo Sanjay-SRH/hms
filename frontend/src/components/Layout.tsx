@@ -9,6 +9,7 @@ interface MenuItem {
 
 const MENU: MenuItem[] = [
   { to: '/', label: 'Dashboard' },
+  { to: '/patients', label: 'Patients', permission: 'PATIENT_SEARCH'},
   { to: '/users', label: 'Users', permission: 'USER_MANAGE' },
   { to: '/audit', label: 'Audit log', permission: 'AUDIT_READ' },
 ]

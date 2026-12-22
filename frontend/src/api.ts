@@ -38,10 +38,12 @@ export interface AuditEvent {
 
 export class ApiError extends Error {
   status: number
+  body: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body: unknown = null) {
     super(message)
     this.status = status
+    this.body = body
   }
 }
 
@@ -52,7 +54,7 @@ export function errorMessage(e: unknown): string {
 function friendlyMessage(status: number): string {
   switch (status) {
     case 400:
-      return 'Please check the details (valid email, password of 8+ characters, at least one role).'
+      return 'Please check the details you entered.'
     case 401:
       return 'Your session has expired. Please sign out and sign in again.'
     case 403:
@@ -76,9 +78,26 @@ async function request<T>(
     headers: {
       'Content-Type': 'application/json',
       Authorization: 'Bearer ' + token,
+      ...(init.headers as Record<string, string> | undefined),
     },
   })
-  if (!res.ok) throw new ApiError(res.status, friendlyMessage(res.status))
+  if (!res.ok) {
+    let body: unknown = null
+    try {
+      body = await res.json()
+    } catch {
+      body = null
+    }
+    const text =
+      body && typeof body === 'object' && 'message' in body
+        ? (body as { message: unknown }).message
+        : null
+    throw new ApiError(
+      res.status,
+      typeof text === 'string' && text !== '' ? text : friendlyMessage(res.status),
+      body,
+    )
+  }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
@@ -126,4 +145,113 @@ export function setUserActive(
 
 export function listAudit(token: string, size = 50): Promise<AuditEvent[]> {
   return request<AuditEvent[]>(token, '/api/v1/audit?size=' + size)
+}
+
+// ---------- Patients ----------
+
+export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'UNKNOWN'
+
+export interface PatientSummary {
+  id: string
+  mrn: string
+  fullName: string
+  dateOfBirth: string | null
+  dobEstimated: boolean
+  gender: Gender
+  primaryPhone: string | null
+  city: string | null
+  pinCode: string | null
+}
+
+export interface PatientDetail {
+  id: string
+  mrn: string
+  givenName: string
+  familyName: string | null
+  fullName: string
+  dateOfBirth: string | null
+  dobEstimated: boolean
+  gender: Gender
+  bloodGroup: string | null
+  primaryPhone: string | null
+  phoneDeclined: boolean
+  email: string | null
+  addressLine: string | null
+  city: string | null
+  state: string | null
+  pinCode: string | null
+  identityStatus: string
+  registrationDatetime: string
+  active: boolean
+}
+
+export interface PatientSearch {
+  mrn?: string
+  q?: string
+  phone?: string
+  dateOfBirth?: string
+}
+
+export interface NewPatient {
+  givenName: string
+  familyName?: string
+  dateOfBirth?: string
+  ageYears?: number
+  gender: Gender
+  bloodGroup?: string
+  phone?: string
+  phoneDeclined?: boolean
+  email?: string
+  addressLine?: string
+  city?: string
+  state?: string
+  pinCode?: string
+  confirmedNotDuplicate?: boolean
+  duplicateOverrideReason?: string
+}
+
+export interface DuplicateMatch {
+  score: number
+  reasons: string[]
+  patient: PatientSummary
+}
+
+export interface DuplicateInfo {
+  code: 'DUPLICATE_BLOCK' | 'DUPLICATE_WARN'
+  message: string
+  matches: DuplicateMatch[]
+}
+
+/** The duplicate-match details if this error is a 409 from patient registration. */
+export function duplicateInfo(e: unknown): DuplicateInfo | null {
+  if (!(e instanceof ApiError) || e.status !== 409) return null
+  const b = e.body as Partial<DuplicateInfo> | null
+  if (!b || typeof b.code !== 'string' || !b.code.startsWith('DUPLICATE')) return null
+  return b as DuplicateInfo
+}
+
+export function searchPatients(
+  token: string,
+  body: PatientSearch,
+): Promise<PatientSummary[]> {
+  return request<PatientSummary[]>(token, '/api/v1/patients/search', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function getPatient(token: string, id: string): Promise<PatientDetail> {
+  return request<PatientDetail>(token, '/api/v1/patients/' + id)
+}
+
+export function createPatient(
+  token: string,
+  body: NewPatient,
+  idempotencyKey: string,
+): Promise<PatientDetail> {
+  return request<PatientDetail>(token, '/api/v1/patients', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    headers: { 'Idempotency-Key': idempotencyKey },
+  })
 }
