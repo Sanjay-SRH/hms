@@ -82,12 +82,7 @@ async function request<T>(
     },
   })
   if (!res.ok) {
-    let body: unknown = null
-    try {
-      body = await res.json()
-    } catch {
-      body = null
-    }
+    const body: unknown = await res.json().catch(() => null)
     const text =
       body && typeof body === 'object' && 'message' in body
         ? (body as { message: unknown }).message
