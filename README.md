@@ -18,8 +18,8 @@ consultation, billing, pharmacy and inpatient management.
 3. Frontend: `cd frontend`, `npm install`, `npm run dev`
    Open http://localhost:5173
 
-## ## Status
+## Status
 
 Stage 0 (project setup) and Stage 1 (authentication, roles, audit log, user management, React login, role-based menu, Users and Audit pages) are completed.
 
-Stage 2 (patient registration) is mostly done: patient table, MRN with check digit, create / search / open APIs with every read audited, duplicate detection with scoring, override reasons queued for MRD review, idempotent registration, and React screens for search-before-register, registration and the patient record. Next: OP/IP encounters, then appointments.
+Stage 2 (patient registration) is completed: patient table, MRN with check digit, create / search / open APIs with every read audited, duplicate detection with scoring and MRD review queue, idempotent registration, React screens for search-before-register, registration and the patient record, and visits (OP/ER, admit to IP, status lifecycle with history). Next: Stage 3, appointments.
