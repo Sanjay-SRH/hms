@@ -250,3 +250,87 @@ export function createPatient(
     headers: { 'Idempotency-Key': idempotencyKey },
   })
 }
+
+// ---------- Visits (encounters) ----------
+
+export type EncounterClass = 'OP' | 'IP' | 'ER' | 'DAYCARE' | 'TELE'
+export type PayerType = 'SELF' | 'INSURANCE' | 'CORPORATE' | 'SCHEME'
+export type EncounterStatus =
+  | 'ARRIVED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'ADMITTED'
+  | 'DISCHARGE_INITIATED'
+  | 'DISCHARGED'
+  | 'CLOSED'
+  | 'LAMA'
+  | 'DAMA'
+  | 'ABSCONDED'
+  | 'EXPIRED'
+  | 'TRANSFERRED_OUT'
+
+export interface Encounter {
+  id: string
+  patientId: string
+  visitNumber: string
+  encounterClass: EncounterClass
+  status: EncounterStatus
+  department: string
+  payerType: PayerType
+  startDatetime: string
+  endDatetime: string | null
+  parentEncounterId: string | null
+  nextStatuses: EncounterStatus[]
+  canAdmit: boolean
+}
+
+export interface StatusHistoryEntry {
+  fromStatus: EncounterStatus | null
+  toStatus: EncounterStatus
+  changedBy: string | null
+  changedAt: string
+  reason: string | null
+}
+
+export function listEncounters(token: string, patientId: string): Promise<Encounter[]> {
+  return request<Encounter[]>(token, '/api/v1/patients/' + patientId + '/encounters')
+}
+
+export function startEncounter(
+  token: string,
+  patientId: string,
+  body: { encounterClass: EncounterClass; department: string; payerType: PayerType },
+): Promise<Encounter> {
+  return request<Encounter>(token, '/api/v1/patients/' + patientId + '/encounters', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function changeEncounterStatus(
+  token: string,
+  id: string,
+  status: EncounterStatus,
+  reason?: string,
+): Promise<Encounter> {
+  return request<Encounter>(token, '/api/v1/encounters/' + id + '/status', {
+    method: 'POST',
+    body: JSON.stringify({ status, reason }),
+  })
+}
+
+export function admitEncounter(
+  token: string,
+  id: string,
+  body: { department: string; payerType?: PayerType; reason?: string },
+): Promise<Encounter> {
+  return request<Encounter>(token, '/api/v1/encounters/' + id + '/admit', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+}
+
+export function encounterHistory(token: string, id: string): Promise<StatusHistoryEntry[]> {
+  return request<StatusHistoryEntry[]>(token, '/api/v1/encounters/' + id + '/history')
+}

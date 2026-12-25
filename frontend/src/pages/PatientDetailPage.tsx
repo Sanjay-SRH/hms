@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { errorMessage, getPatient } from '../api'
 import type { PatientDetail } from '../api'
+import VisitsPanel from '../components/VisitsPanel'
 
 function Field({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -100,6 +101,8 @@ export default function PatientDetailPage() {
           </dl>
         </div>
       )}
+
+      {patient && id && <VisitsPanel patientId={id} />}
     </div>
   )
 }
