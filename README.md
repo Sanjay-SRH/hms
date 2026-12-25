@@ -18,8 +18,24 @@ consultation, billing, pharmacy and inpatient management.
 3. Frontend: `cd frontend`, `npm install`, `npm run dev`
    Open http://localhost:5173
 
-## Status
+## Progress
 
-Stage 0 (project setup) and Stage 1 (authentication, roles, audit log, user management, React login, role-based menu, Users and Audit pages) are completed.
+![Progress](https://img.shields.io/badge/progress-30%25-0f766e?style=for-the-badge)
 
-Stage 2 (patient registration) is completed: patient table, MRN with check digit, create / search / open APIs with every read audited, duplicate detection with scoring and MRD review queue, idempotent registration, React screens for search-before-register, registration and the patient record, and visits (OP/ER, admit to IP, status lifecycle with history). Next: Stage 3, appointments.
+`███░░░░░░░` **3 of 10 stages complete**
+
+| # | Stage | Status |
+|---|-------|--------|
+| 0 | Project setup (Spring Boot, PostgreSQL, MongoDB, Docker, CI) | ✅ Done |
+| 1 | Authentication, roles, audit log, user management | ✅ Done |
+| 2 | Patient registration, duplicate detection, visits (OP/ER/IP) | ✅ Done |
+| 2b | Live updates across screens | 🚧 In progress |
+| 3 | Appointments and doctor schedules | ⬜ Planned |
+| 4 | Consultation, EHR and prescriptions | ⬜ Planned |
+| 5 | Billing | ⬜ Planned |
+| 6 | Pharmacy | ⬜ Planned |
+| 7 | Inpatient (beds, wards, discharge) | ⬜ Planned |
+| 8 | Lab, nursing and dashboard | ⬜ Planned |
+| 9 | Hardening and deployment | ⬜ Planned |
+
+Each stage ships with live updates, so screens refresh for everyone signed in without a page reload.
